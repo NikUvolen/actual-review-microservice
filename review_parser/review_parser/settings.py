@@ -222,7 +222,3 @@ SWAGGER_SETTINGS = {
     "PERSIST_AUTH": True,
 }
 SWAGGER_USE_COMPAT_RENDERERS = False
-
-# Увеличить время жизни acsess token для разработки
-ACCESS_TOKEN_LIFETIME = timedelta(hours=1)
-

@@ -1,0 +1,39 @@
+title: Actual Review Microservice
+href: index.md
+items:
+  - name: О проекте
+    href: overview.md
+  - name: Быстрый старт
+    href: quickstart.md
+  - name: Архитектура
+    expanded: true
+    items:
+      - name: Компоненты и потоки данных
+        href: architecture.md
+      - name: Модель данных
+        href: data-model.md
+  - name: Парсинг
+    expanded: true
+    items:
+      - name: Отзывы
+        href: review-parsing.md
+      - name: Видео
+        href: video-parsing.md
+  - name: REST API
+    expanded: true
+    items:
+      - name: Аутентификация и доступ
+        href: authentication.md
+      - name: Эндпоинты и фильтры
+        href: api.md
+  - name: Разработка и эксплуатация
+    expanded: true
+    items:
+      - name: Локальная разработка
+        href: development.md
+      - name: Развертывание
+        href: deployment.md
+      - name: Эксплуатация
+        href: operations.md
+  - name: Ограничения и развитие
+    href: limitations.md

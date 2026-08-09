@@ -2,6 +2,8 @@ import logging
 
 from django.db.models import Count, F, QuerySet
 from django.shortcuts import get_object_or_404
+from drf_yasg import openapi
+from drf_yasg.utils import swagger_auto_schema
 from rest_framework import generics, status
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
@@ -21,6 +23,57 @@ from common_parser.views.crud import OrganizationAccessMixin
 
 
 logger = logging.getLogger(__name__)
+
+
+PLAYLIST_PARAMETER = openapi.Parameter(
+    'playlist',
+    openapi.IN_QUERY,
+    description='Filter videos by playlist ID.',
+    type=openapi.TYPE_INTEGER,
+    minimum=1,
+)
+VIDEO_PROVIDER_PARAMETER = openapi.Parameter(
+    'provider',
+    openapi.IN_QUERY,
+    description='Filter videos by provider.',
+    type=openapi.TYPE_STRING,
+    enum=[choice[0] for choice in Playlist.PROVIDER_CHOICES],
+)
+CONTENT_TYPE_PARAMETER = openapi.Parameter(
+    'content_type',
+    openapi.IN_QUERY,
+    description='Filter regular videos or short clips.',
+    type=openapi.TYPE_STRING,
+    enum=list(Video.ContentType.values),
+)
+VIDEO_DATE_FROM_PARAMETER = openapi.Parameter(
+    'date_from',
+    openapi.IN_QUERY,
+    description='Start of publication date range (YYYY-MM-DD), inclusive.',
+    type=openapi.TYPE_STRING,
+    format=openapi.FORMAT_DATE,
+)
+VIDEO_DATE_TO_PARAMETER = openapi.Parameter(
+    'date_to',
+    openapi.IN_QUERY,
+    description='End of publication date range (YYYY-MM-DD), inclusive.',
+    type=openapi.TYPE_STRING,
+    format=openapi.FORMAT_DATE,
+)
+VIDEO_ORDERING_PARAMETER = openapi.Parameter(
+    'ordering',
+    openapi.IN_QUERY,
+    description='Video ordering.',
+    type=openapi.TYPE_STRING,
+    enum=[
+        '-published_date',
+        'published_date',
+        '-view_count',
+        'view_count',
+        '-like_count',
+        'like_count',
+    ],
+)
 
 
 class VideoPagination(PageNumberPagination):
@@ -134,6 +187,19 @@ class OrganizationVideoListAPIView(
     VideoListMixin,
     generics.ListAPIView,
 ):
+    @swagger_auto_schema(
+        manual_parameters=[
+            PLAYLIST_PARAMETER,
+            VIDEO_PROVIDER_PARAMETER,
+            CONTENT_TYPE_PARAMETER,
+            VIDEO_DATE_FROM_PARAMETER,
+            VIDEO_DATE_TO_PARAMETER,
+            VIDEO_ORDERING_PARAMETER,
+        ]
+    )
+    def get(self, request, *args, **kwargs):
+        return super().get(request, *args, **kwargs)
+
     def get_queryset(self):
         if getattr(self, 'swagger_fake_view', False):
             return Video.objects.none()
@@ -150,6 +216,17 @@ class PlaylistVideoListAPIView(
     generics.ListAPIView,
 ):
     _playlist: Playlist | None = None
+
+    @swagger_auto_schema(
+        manual_parameters=[
+            CONTENT_TYPE_PARAMETER,
+            VIDEO_DATE_FROM_PARAMETER,
+            VIDEO_DATE_TO_PARAMETER,
+            VIDEO_ORDERING_PARAMETER,
+        ]
+    )
+    def get(self, request, *args, **kwargs):
+        return super().get(request, *args, **kwargs)
 
     def get_playlist(self) -> Playlist:
         if self._playlist is None:

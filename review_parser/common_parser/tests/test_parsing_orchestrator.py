@@ -3,8 +3,9 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.test import override_settings
 
-from common_parser.models import Branch, BranchProvider, Organization
+from common_parser.models import Branch, BranchProvider, Organization, Playlist
 from common_parser.parsing.ingestion import IngestionResult
+from common_parser.parsing.video.ingestion import VideoIngestionResult
 from common_parser.services import parsing_orchestrator
 from common_parser.services.parsing_orchestrator import ParsingOrchestrator
 
@@ -199,3 +200,86 @@ def test_parsing_orchestrator_returns_async_result(monkeypatch):
 
     assert isinstance(result, FakeAsyncResult)
     assert result.task_id == "task-123"
+
+
+@pytest.fixture
+def playlist(branch_provider) -> Playlist:
+    return Playlist.objects.create(
+        organization=branch_provider.branch.organization,
+        provider='youtube',
+        source_url='https://www.youtube.com/@example/videos',
+    )
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+def test_parsing_orchestrator_runs_sync_video_parsing(playlist):
+    class FakeVideoParsingService:
+        called_with = None
+        parser_classes = {'youtube': object}
+
+        def parse_and_save_playlist(self, parsed_playlist):
+            self.__class__.called_with = parsed_playlist
+            return VideoIngestionResult(2, 1, 1, 0)
+
+    service = FakeVideoParsingService()
+    orchestrator = ParsingOrchestrator(video_parsing_service=service)
+
+    result = orchestrator.parse_playlist_sync(playlist.pk)
+
+    assert FakeVideoParsingService.called_with == playlist
+    assert result == VideoIngestionResult(2, 1, 1, 0)
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=False)
+def test_parsing_orchestrator_blocks_sync_video_parsing_outside_debug(playlist):
+    with pytest.raises(PermissionDenied, match='debug mode'):
+        ParsingOrchestrator().parse_playlist_sync(playlist.pk)
+
+
+@pytest.mark.django_db
+def test_parsing_orchestrator_enqueues_video_task(monkeypatch, playlist):
+    class FakeTaskResult:
+        id = 'video-task-123'
+
+    class FakeCeleryApp:
+        called_name = None
+        called_args = None
+
+        def send_task(self, name, args):
+            self.__class__.called_name = name
+            self.__class__.called_args = args
+            return FakeTaskResult()
+
+    monkeypatch.setattr(parsing_orchestrator, 'celery_app', FakeCeleryApp())
+
+    task_id = ParsingOrchestrator().parse_playlist_async(playlist.pk)
+
+    assert task_id == 'video-task-123'
+    assert FakeCeleryApp.called_name == 'parse_playlist_videos_async'
+    assert FakeCeleryApp.called_args == [playlist.pk]
+
+
+@pytest.mark.django_db
+def test_parsing_orchestrator_enqueues_only_supported_video_providers(
+    monkeypatch,
+    playlist,
+):
+    Playlist.objects.create(
+        organization=playlist.organization,
+        provider='vk',
+        source_url='https://vk.com/video',
+    )
+    enqueued = []
+
+    monkeypatch.setattr(
+        ParsingOrchestrator,
+        '_enqueue_playlist',
+        lambda self, item: enqueued.append(item.pk) or f'task-{item.pk}',
+    )
+
+    task_ids = ParsingOrchestrator().parse_all_playlists_async()
+
+    assert task_ids == [f'task-{playlist.pk}']
+    assert enqueued == [playlist.pk]

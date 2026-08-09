@@ -107,6 +107,7 @@ dependencies = [
     "websockets==15.0.1",
     "win32-setctime==1.2.0",
     "wsproto==1.2.0",
+    "yt-dlp>=2026.7.4",
 ]
 
 [dependency-groups]

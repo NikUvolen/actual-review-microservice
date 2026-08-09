@@ -30,6 +30,10 @@ app.conf.beat_schedule = {
         'task': 'enqueue_scheduled_branch_provider_parsing',
         'schedule': crontab(minute='0', hour='6', day_of_week='tue,sat'),
     },
+    'enqueue-scheduled-playlist-parsing': {
+        'task': 'enqueue_scheduled_playlist_parsing',
+        'schedule': crontab(minute='0', hour='6', day_of_week='fri'),
+    },
     # Disable cleanup task by scheduling to run every ~1000 years
     'backend_cleanup': {
         'task': 'celery.backend_cleanup',

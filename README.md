@@ -11,6 +11,12 @@ BranchProvider
  -> provider parser
  -> ReviewIngestionService
  -> Review / ReviewMedia / ProviderStat
+
+Playlist
+ -> VideoParsingService
+ -> YouTubeParser / YouTubeClient
+ -> VideoIngestionService
+ -> Video
 ```
 
 ## Текущий статус
@@ -27,6 +33,13 @@ BranchProvider
 - синхронный и асинхронный запуск через `ParsingOrchestrator`;
 - фоновые задачи Celery с retry для временных ошибок провайдеров;
 - расписание Celery Beat по вторникам и субботам в 06:00;
+- единый интерфейс видеопарсеров через `BaseVideoParser`;
+- раздельное получение вкладок YouTube Videos и Shorts через `yt-dlp`;
+- загрузка метаданных роликов через YouTube Data API;
+- обновление статистики и удаление исчезнувших видео при синхронизации;
+- первичный запуск парсинга видео сразу после добавления канала;
+- расписание парсинга видео по пятницам в 06:00;
+- API источников видео и видео организации;
 - JWT-аутентификация и изоляция данных по организации пользователя;
 - CRUD для филиалов и их источников;
 - API запуска парсинга, проверки статуса задачи и получения отзывов;
@@ -37,7 +50,7 @@ BranchProvider
 
 Пока не реализовано:
 
-- Google Maps, YouTube и VK Video;
+- Google Maps и VK Video;
 - история запусков парсинга `ParseRun`;
 - production-конфигурация Docker, Gunicorn и Nginx;
 - регистрация клиентов через публичный API.
@@ -134,8 +147,16 @@ provider + content_hash
 
 ### Playlist и Video
 
-Модели подготовлены для будущей поддержки YouTube и VK Video, но parser pipeline
-и публичный API для них пока не реализованы.
+`Playlist` представляет источник видео организации. Для YouTube принимается URL
+вида `https://www.youtube.com/@channel/videos`. `external_playlist_id` хранит ID
+служебного uploads-playlist канала.
+
+`Video` хранит тип `video` или `clip`, название, описание, автора, длительность,
+превью, дату публикации и счетчики просмотров, лайков и комментариев. ID роликов
+извлекаются отдельно из вкладок `/videos` и `/shorts`, а метаданные загружаются
+через YouTube Data API. На организацию сохраняются 30 самых новых обычных видео
+и 50 самых новых Shorts. Записи сверх лимита и исчезнувшие из актуальной выборки
+удаляются.
 
 ## Структура
 
@@ -402,10 +423,14 @@ Authorization: Bearer <access_token>
 | `GET`, `PUT`, `PATCH`, `DELETE` | `/api/v1/branches/{id}/` | Управление филиалом |
 | `GET`, `POST` | `/api/v1/branches/{id}/providers/` | Источники филиала |
 | `GET`, `PUT`, `PATCH`, `DELETE` | `/api/v1/branch-providers/{id}/` | Управление источником |
-| `POST` | `/api/v1/branch_providers/{id}/parse/` | Запустить парсинг |
+| `POST` | `/api/v1/branch-providers/{id}/parse/` | Запустить парсинг |
 | `GET` | `/api/v1/parsing-tasks/{task_id}/` | Статус Celery task |
 | `GET` | `/api/v1/branches/{id}/reviews/` | Отзывы филиала |
-| `GET` | `/api/v1/branch_providers/{id}/reviews/` | Отзывы источника |
+| `GET` | `/api/v1/branch-providers/{id}/reviews/` | Отзывы источника |
+| `GET`, `POST` | `/api/v1/playlists/` | Источники видео организации |
+| `GET`, `PUT`, `PATCH`, `DELETE` | `/api/v1/playlists/{id}/` | Управление источником видео |
+| `GET` | `/api/v1/playlists/{id}/videos/` | Видео одного источника |
+| `GET` | `/api/v1/videos/` | Все видео организации |
 
 Отзывы филиала поддерживают параметры:
 
@@ -438,6 +463,12 @@ provider_order=vlru,2gis
 Максимальный `page_size` равен `100`. Чередование и сортировка по рейтингу
 доступны только для endpoint отзывов филиала. Endpoint одного источника
 поддерживает `published_date` и `-published_date`.
+
+Списки видео поддерживают `date_from`, `date_to`, `playlist`, `provider`,
+`content_type`, `page` и `page_size`. `content_type` принимает `video` или
+`clip`. Сортировка задается через `ordering`: по дате публикации, просмотрам
+или лайкам в прямом и обратном порядке. Максимальный `page_size` для видео
+равен `50`.
 
 Пользователь получает доступ только к организации, филиалам, источникам и
 отзывам, связанным с его учетной записью. Чужие объекты возвращают `404`.
@@ -499,6 +530,7 @@ openssl rand -hex 32
 - заменить `SERVER_IP` на реальный IP сервера;
 - задать отдельный надёжный `DB_PASSWORD`;
 - указать рабочий `TWOGIS_API_KEY`;
+- указать рабочий `YOUTUBE_API_KEY` для YouTube Data API v3;
 - оставить `DJANGO_DEBUG=False`;
 - использовать `DB_HOST=db` и `CELERY_BROKER_URL=redis://redis:6379/0`.
 
@@ -561,6 +593,6 @@ provider + external_review_id
   модели истории запусков `ParseRun` пока нет;
 - внутренние API внешних провайдеров могут измениться и потребовать обновления
   clients/parsers;
-- Google Maps, YouTube и VK Video пока не подключены к рабочему pipeline;
+- Google Maps и VK Video пока не подключены к рабочему pipeline;
 - HTTPS пока не настроен: после подключения домена необходимо выпустить TLS
   сертификат и включить secure cookie/redirect параметры в `.env`.

@@ -7,7 +7,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 
 from common_parser.parsing.exceptions import InvalidSourceUrlError
-from common_parser.parsing.video.clients import YouTubeClient
+from common_parser.parsing.video.clients import YouTubeClient, YouTubeTabClient
 from common_parser.parsing.video.dto import ParsedVideo, VideoParseResult
 from common_parser.parsing.video.providers.base import BaseVideoParser
 from common_parser.validators import validate_youtube_channel_url
@@ -15,10 +15,16 @@ from common_parser.validators import validate_youtube_channel_url
 
 class YouTubeParser(BaseVideoParser):
     provider = 'youtube'
-    max_videos = 50
+    max_videos = 30
+    max_clips = 50
 
-    def __init__(self, client: YouTubeClient | None = None):
+    def __init__(
+        self,
+        client: YouTubeClient | None = None,
+        tab_client: YouTubeTabClient | None = None,
+    ):
         self.client = client or YouTubeClient(settings.YOUTUBE_API_KEY)
+        self.tab_client = tab_client or YouTubeTabClient()
 
     def _extract_handle(self, source_url: str) -> str:
         try:
@@ -63,7 +69,11 @@ class YouTubeParser(BaseVideoParser):
                 return url
         return None
 
-    def _parse_video(self, raw_video: dict[str, Any]) -> ParsedVideo:
+    def _parse_video(
+        self,
+        raw_video: dict[str, Any],
+        content_type: str,
+    ) -> ParsedVideo:
         video_id = str(raw_video['id'])
         snippet = raw_video.get('snippet') or {}
         content_details = raw_video.get('contentDetails') or {}
@@ -71,6 +81,7 @@ class YouTubeParser(BaseVideoParser):
 
         return ParsedVideo(
             external_id=video_id,
+            content_type=content_type,
             url=f'https://www.youtube.com/watch?v={video_id}',
             title=snippet.get('title') or '',
             description=snippet.get('description') or '',
@@ -94,13 +105,28 @@ class YouTubeParser(BaseVideoParser):
         if not uploads_playlist_id:
             raise InvalidSourceUrlError('YouTube channel has no uploads playlist.')
 
-        video_ids = self.client.get_upload_video_ids(
-            uploads_playlist_id,
-            limit=self.max_videos,
+        clip_ids = self.tab_client.get_video_ids(
+            source_url,
+            tab='shorts',
+            limit=self.max_clips,
         )
-        raw_videos = self.client.get_videos(video_ids)
+        clip_id_set = set(clip_ids)
+        video_ids = [
+            video_id
+            for video_id in self.tab_client.get_video_ids(
+                source_url,
+                tab='videos',
+                limit=self.max_videos + self.max_clips,
+            )
+            if video_id not in clip_id_set
+        ][:self.max_videos]
+        content_types = {
+            **dict.fromkeys(video_ids, 'video'),
+            **dict.fromkeys(clip_ids, 'clip'),
+        }
+        raw_videos = self.client.get_videos(video_ids + clip_ids)
         videos = [
-            self._parse_video(raw_video)
+            self._parse_video(raw_video, content_types[str(raw_video['id'])])
             for raw_video in raw_videos
             if (
                 (raw_video.get('snippet') or {}).get('liveBroadcastContent')
@@ -113,5 +139,5 @@ class YouTubeParser(BaseVideoParser):
             source_url=source_url,
             source_title=(channel.get('snippet') or {}).get('title'),
             external_playlist_id=str(uploads_playlist_id),
-            videos=videos[:self.max_videos],
+            videos=videos,
         )

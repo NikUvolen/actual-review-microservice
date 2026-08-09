@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 
 from common_parser.models import Playlist, Video
@@ -16,7 +17,12 @@ class VideoIngestionResult:
 
 
 class VideoIngestionService:
+    content_limits = {
+        Video.ContentType.VIDEO: 30,
+        Video.ContentType.CLIP: 50,
+    }
     update_fields = (
+        'content_type',
         'url',
         'title',
         'description',
@@ -57,6 +63,7 @@ class VideoIngestionService:
                     Video(
                         playlist=playlist,
                         external_id=external_id,
+                        content_type=parsed_video.content_type,
                         url=parsed_video.url,
                         title=parsed_video.title,
                         description=parsed_video.description,
@@ -85,6 +92,22 @@ class VideoIngestionService:
             .exclude(external_id__in=incoming_videos)
             .delete()
         )
+
+        for content_type, limit in self.content_limits.items():
+            organization_videos = Video.objects.filter(
+                playlist__organization=playlist.organization,
+                content_type=content_type,
+            ).order_by(
+                F('published_date').desc(nulls_last=True),
+                '-pk',
+            )
+            retained_ids = list(
+                organization_videos.values_list('pk', flat=True)[:limit]
+            )
+            pruned_count, _ = organization_videos.exclude(
+                pk__in=retained_ids,
+            ).delete()
+            deleted_count += pruned_count
 
         playlist.title = result.source_title
         playlist.external_playlist_id = result.external_playlist_id

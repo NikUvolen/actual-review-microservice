@@ -68,15 +68,18 @@ class YouTubeClient:
         if not video_ids:
             return []
 
-        payload = self._get(
-            'videos',
-            part='snippet,contentDetails,statistics,status',
-            id=','.join(video_ids[:50]),
-            maxResults=min(len(video_ids), 50),
-        )
-        videos_by_id = {
-            item['id']: item
-            for item in payload.get('items') or []
-            if item.get('id')
-        }
+        videos_by_id: dict[str, dict[str, Any]] = {}
+        for offset in range(0, len(video_ids), 50):
+            batch = video_ids[offset:offset + 50]
+            payload = self._get(
+                'videos',
+                part='snippet,contentDetails,statistics,status',
+                id=','.join(batch),
+                maxResults=len(batch),
+            )
+            videos_by_id.update({
+                item['id']: item
+                for item in payload.get('items') or []
+                if item.get('id')
+            })
         return [videos_by_id[video_id] for video_id in video_ids if video_id in videos_by_id]

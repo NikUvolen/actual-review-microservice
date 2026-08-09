@@ -15,6 +15,7 @@ class VideoSerializer(serializers.ModelSerializer):
             'playlist',
             'provider',
             'external_id',
+            'content_type',
             'url',
             'title',
             'description',
@@ -92,6 +93,10 @@ class VideoFilterSerializer(serializers.Serializer):
     provider = serializers.ChoiceField(
         required=False,
         choices=Playlist.PROVIDER_CHOICES,
+    )
+    content_type = serializers.ChoiceField(
+        required=False,
+        choices=Video.ContentType.choices,
     )
     date_from = serializers.DateField(required=False)
     date_to = serializers.DateField(required=False)

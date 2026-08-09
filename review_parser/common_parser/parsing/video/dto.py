@@ -5,6 +5,7 @@ from datetime import datetime
 @dataclass(frozen=True, slots=True)
 class ParsedVideo:
     external_id: str
+    content_type: str
     url: str
     title: str
     description: str

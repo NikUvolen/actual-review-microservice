@@ -1,4 +1,4 @@
-from datetime import datetime, timezone as dt_timezone
+from datetime import datetime, timedelta, timezone as dt_timezone
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -26,6 +26,7 @@ def playlist() -> Playlist:
 def make_video(**overrides) -> ParsedVideo:
     values = {
         'external_id': 'video-1',
+        'content_type': 'video',
         'url': 'https://www.youtube.com/watch?v=video-1',
         'title': 'Video 1',
         'description': 'Description',
@@ -76,6 +77,7 @@ def test_video_ingestion_creates_videos_and_updates_playlist(playlist):
 
     video = Video.objects.get(playlist=playlist, external_id='video-1')
     assert video.title == 'Video 1'
+    assert video.content_type == 'video'
     assert video.duration_seconds == 120
     assert video.view_count == 100
     assert video.like_count == 10
@@ -154,3 +156,65 @@ def test_video_ingestion_empty_result_clears_only_current_playlist(playlist):
     assert result.updated_count == 0
     assert result.deleted_count == 1
     assert not Video.objects.filter(playlist=playlist).exists()
+
+
+@pytest.mark.django_db
+def test_video_ingestion_enforces_organization_limits_by_content_type(playlist):
+    old_playlist = Playlist.objects.create(
+        organization=playlist.organization,
+        provider='youtube',
+        source_url='https://www.youtube.com/@old/videos',
+    )
+    old_date = datetime(2025, 1, 1, tzinfo=dt_timezone.utc)
+    Video.objects.bulk_create([
+        Video(
+            playlist=old_playlist,
+            external_id=f'old-video-{index}',
+            content_type=Video.ContentType.VIDEO,
+            url=f'https://www.youtube.com/watch?v=old-video-{index}',
+            published_date=old_date + timedelta(minutes=index),
+        )
+        for index in range(20)
+    ] + [
+        Video(
+            playlist=old_playlist,
+            external_id=f'old-clip-{index}',
+            content_type=Video.ContentType.CLIP,
+            url=f'https://www.youtube.com/watch?v=old-clip-{index}',
+            published_date=old_date + timedelta(minutes=index),
+        )
+        for index in range(10)
+    ])
+    new_date = datetime(2026, 1, 1, tzinfo=dt_timezone.utc)
+    incoming = [
+        make_video(
+            external_id=f'new-video-{index}',
+            content_type=Video.ContentType.VIDEO,
+            url=f'https://www.youtube.com/watch?v=new-video-{index}',
+            published_date=new_date + timedelta(minutes=index),
+        )
+        for index in range(30)
+    ] + [
+        make_video(
+            external_id=f'new-clip-{index}',
+            content_type=Video.ContentType.CLIP,
+            url=f'https://www.youtube.com/watch?v=new-clip-{index}',
+            published_date=new_date + timedelta(minutes=index),
+        )
+        for index in range(50)
+    ]
+
+    result = VideoIngestionService().save(
+        playlist,
+        make_result(videos=incoming),
+    )
+
+    organization_videos = Video.objects.filter(
+        playlist__organization=playlist.organization,
+    )
+    assert result.parsed_count == 80
+    assert result.created_count == 80
+    assert result.deleted_count == 30
+    assert organization_videos.filter(content_type='video').count() == 30
+    assert organization_videos.filter(content_type='clip').count() == 50
+    assert not Video.objects.filter(playlist=old_playlist).exists()

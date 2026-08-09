@@ -105,6 +105,25 @@ def test_youtube_client_preserves_upload_order_and_omits_unavailable_videos(
     assert [video['id'] for video in videos] == ['video-2', 'video-1']
 
 
+def test_youtube_client_loads_video_metadata_in_batches_of_fifty(monkeypatch):
+    calls = []
+
+    def fake_get(url, **kwargs):
+        ids = kwargs['params']['id'].split(',')
+        calls.append(ids)
+        return FakeResponse({'items': [{'id': video_id} for video_id in ids]})
+
+    monkeypatch.setattr(youtube_client_module, 'http_get', fake_get)
+    video_ids = [f'video-{index}' for index in range(80)]
+
+    videos = YouTubeClient('api-key').get_videos(video_ids)
+
+    assert len(calls) == 2
+    assert len(calls[0]) == 50
+    assert len(calls[1]) == 30
+    assert [video['id'] for video in videos] == video_ids
+
+
 def test_youtube_client_raises_provider_error_for_http_failure(monkeypatch):
     monkeypatch.setattr(
         youtube_client_module,

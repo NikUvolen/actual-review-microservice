@@ -113,6 +113,8 @@ class VideoListMixin:
             queryset = queryset.filter(playlist_id=playlist_id)
         if provider := filters.get('provider'):
             queryset = queryset.filter(playlist__provider=provider)
+        if content_type := filters.get('content_type'):
+            queryset = queryset.filter(content_type=content_type)
         if date_from := filters.get('date_from'):
             queryset = queryset.filter(published_date__date__gte=date_from)
         if date_to := filters.get('date_to'):

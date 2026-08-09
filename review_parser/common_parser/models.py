@@ -241,6 +241,10 @@ class Playlist(models.Model):
 
 
 class Video(models.Model):
+    class ContentType(models.TextChoices):
+        VIDEO = 'video', 'Видео'
+        CLIP = 'clip', 'Клип'
+
     playlist = models.ForeignKey(
         Playlist,
         on_delete=models.CASCADE,
@@ -251,6 +255,12 @@ class Video(models.Model):
         null=True, 
         blank=True,
         db_index=True
+    )
+    content_type = models.CharField(
+        max_length=10,
+        choices=ContentType.choices,
+        default=ContentType.VIDEO,
+        db_index=True,
     )
     url = models.URLField(max_length=1500)
     title = models.CharField(

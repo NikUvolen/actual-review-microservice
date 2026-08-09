@@ -404,6 +404,7 @@ class VideoAdmin(admin.ModelAdmin):
     list_display = (
         'id',
         'playlist',
+        'content_type',
         'title',
         'author',
         'duration_seconds',
@@ -413,6 +414,7 @@ class VideoAdmin(admin.ModelAdmin):
     )
     list_filter = (
         'playlist__provider',
+        'content_type',
         'published_date'
     )
     search_fields = (

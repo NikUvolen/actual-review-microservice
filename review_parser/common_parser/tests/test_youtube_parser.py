@@ -33,8 +33,6 @@ def make_raw_video(video_id: str, **overrides) -> dict:
 
 class FakeYouTubeClient:
     requested_handle: str | None = None
-    requested_playlist: str | None = None
-    requested_limit: int | None = None
 
     def __init__(self, raw_videos=None, channel=None):
         self.raw_videos = raw_videos or [make_raw_video('video-1')]
@@ -49,18 +47,27 @@ class FakeYouTubeClient:
         self.requested_handle = handle
         return self.channel
 
-    def get_upload_video_ids(self, playlist_id: str, limit: int) -> list[str]:
-        self.requested_playlist = playlist_id
-        self.requested_limit = limit
-        return [video['id'] for video in self.raw_videos]
-
     def get_videos(self, video_ids: list[str]) -> list[dict]:
-        return self.raw_videos
+        videos_by_id = {video['id']: video for video in self.raw_videos}
+        return [videos_by_id[video_id] for video_id in video_ids]
+
+
+class FakeYouTubeTabClient:
+    def __init__(self, video_ids=None, clip_ids=None):
+        self.video_ids = video_ids or []
+        self.clip_ids = clip_ids or []
+        self.calls = []
+
+    def get_video_ids(self, source_url, tab, limit):
+        self.calls.append((source_url, tab, limit))
+        ids = self.video_ids if tab == 'videos' else self.clip_ids
+        return ids[:limit]
 
 
 def test_youtube_parser_normalizes_video_and_decodes_channel_handle():
     client = FakeYouTubeClient()
-    parser = YouTubeParser(client=client)
+    tab_client = FakeYouTubeTabClient(video_ids=['video-1'])
+    parser = YouTubeParser(client=client, tab_client=tab_client)
     source_url = (
         'https://www.youtube.com/'
         '@%D0%96%D0%BC%D0%B8%D0%BB%D1%8C/videos'
@@ -69,8 +76,10 @@ def test_youtube_parser_normalizes_video_and_decodes_channel_handle():
     result = parser.parse(source_url)
 
     assert client.requested_handle == '@Жмиль'
-    assert client.requested_playlist == 'uploads-1'
-    assert client.requested_limit == 50
+    assert tab_client.calls == [
+        (source_url, 'shorts', 50),
+        (source_url, 'videos', 80),
+    ]
     assert result.provider == 'youtube'
     assert result.source_url == source_url
     assert result.source_title == 'Test channel'
@@ -79,6 +88,7 @@ def test_youtube_parser_normalizes_video_and_decodes_channel_handle():
 
     video = result.videos[0]
     assert video.external_id == 'video-1'
+    assert video.content_type == 'video'
     assert video.url == 'https://www.youtube.com/watch?v=video-1'
     assert video.title == 'Title video-1'
     assert video.description == 'Description video-1'
@@ -101,21 +111,55 @@ def test_youtube_parser_skips_live_and_upcoming_broadcasts():
     upcoming['snippet']['liveBroadcastContent'] = 'upcoming'
 
     result = YouTubeParser(
-        client=FakeYouTubeClient([normal, live, upcoming])
+        client=FakeYouTubeClient([normal, live, upcoming]),
+        tab_client=FakeYouTubeTabClient(
+            video_ids=['normal', 'live', 'upcoming'],
+        ),
     ).parse('https://www.youtube.com/@channel/videos')
 
     assert [video.external_id for video in result.videos] == ['normal']
 
 
-def test_youtube_parser_returns_at_most_fifty_videos():
+def test_youtube_parser_returns_at_most_thirty_regular_videos():
     raw_videos = [make_raw_video(f'video-{index}') for index in range(60)]
 
     result = YouTubeParser(
-        client=FakeYouTubeClient(raw_videos)
+        client=FakeYouTubeClient(raw_videos),
+        tab_client=FakeYouTubeTabClient(
+            video_ids=[video['id'] for video in raw_videos],
+        ),
     ).parse('https://www.youtube.com/@channel/videos')
 
-    assert len(result.videos) == 50
-    assert result.videos[-1].external_id == 'video-49'
+    assert len(result.videos) == 30
+    assert result.videos[-1].external_id == 'video-29'
+
+
+def test_youtube_parser_separates_clips_and_prioritizes_short_tab():
+    raw_videos = [
+        make_raw_video('regular-1'),
+        make_raw_video('overlap'),
+        make_raw_video('clip-1'),
+    ]
+    parser = YouTubeParser(
+        client=FakeYouTubeClient(raw_videos),
+        tab_client=FakeYouTubeTabClient(
+            video_ids=['regular-1', 'overlap'],
+            clip_ids=['overlap', 'clip-1'],
+        ),
+    )
+
+    result = parser.parse('https://www.youtube.com/@channel/videos')
+
+    assert [video.external_id for video in result.videos] == [
+        'regular-1',
+        'overlap',
+        'clip-1',
+    ]
+    assert [video.content_type for video in result.videos] == [
+        'video',
+        'clip',
+        'clip',
+    ]
 
 
 def test_youtube_parser_uses_none_for_missing_optional_values():
@@ -130,7 +174,8 @@ def test_youtube_parser_uses_none_for_missing_optional_values():
     }
 
     result = YouTubeParser(
-        client=FakeYouTubeClient([raw_video])
+        client=FakeYouTubeClient([raw_video]),
+        tab_client=FakeYouTubeTabClient(video_ids=['video-1']),
     ).parse('https://www.youtube.com/@channel/videos')
 
     video = result.videos[0]
@@ -155,7 +200,10 @@ def test_youtube_parser_uses_none_for_missing_optional_values():
 )
 def test_youtube_parser_rejects_invalid_channel_url(source_url):
     with pytest.raises(InvalidSourceUrlError):
-        YouTubeParser(client=FakeYouTubeClient()).parse(source_url)
+        YouTubeParser(
+            client=FakeYouTubeClient(),
+            tab_client=FakeYouTubeTabClient(),
+        ).parse(source_url)
 
 
 def test_youtube_parser_raises_when_uploads_playlist_is_missing():
@@ -165,6 +213,9 @@ def test_youtube_parser_raises_when_uploads_playlist_is_missing():
     })
 
     with pytest.raises(InvalidSourceUrlError, match='uploads playlist'):
-        YouTubeParser(client=client).parse(
+        YouTubeParser(
+            client=client,
+            tab_client=FakeYouTubeTabClient(),
+        ).parse(
             'https://www.youtube.com/@channel/videos'
         )

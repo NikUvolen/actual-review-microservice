@@ -157,6 +157,24 @@ def test_video_list_applies_filters_ordering_and_pagination(video_api_context):
 
 
 @pytest.mark.django_db
+def test_video_list_filters_by_content_type(video_api_context):
+    client, organization, _ = video_api_context
+    playlist = create_playlist(organization)
+    create_video(playlist, 'regular-video', content_type='video')
+    clip = create_video(playlist, 'short-video', content_type='clip')
+
+    response = client.get(
+        reverse('video-list'),
+        {'content_type': 'clip'},
+    )
+
+    assert response.status_code == 200
+    assert response.data['count'] == 1
+    assert response.data['results'][0]['id'] == clip.pk
+    assert response.data['results'][0]['content_type'] == 'clip'
+
+
+@pytest.mark.django_db
 def test_video_list_rejects_page_size_over_limit(video_api_context):
     client, _, _ = video_api_context
 

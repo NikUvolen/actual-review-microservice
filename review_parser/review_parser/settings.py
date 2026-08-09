@@ -205,11 +205,12 @@ if DEBUG:
 
     REST_FRAMEWORK['DEFAULT_AUTHENTICATION_CLASSES'] = (
         "rest_framework_simplejwt.authentication.JWTAuthentication",
-        "rest_framework.authentication.BasicAuthentication",
         "rest_framework.authentication.SessionAuthentication",
+        "rest_framework.authentication.BasicAuthentication",
     )
 
 SWAGGER_SETTINGS = {
+    "DEFAULT_AUTO_SCHEMA_CLASS": "common_parser.swagger.ProjectSwaggerAutoSchema",
     "SECURITY_DEFINITIONS": {
         "Bearer": {
             "type": "apiKey",
@@ -218,7 +219,12 @@ SWAGGER_SETTINGS = {
             "description": "JWT access token. Enter: Bearer <access_token>",
         },
     },
-    "USE_SESSION_AUTH": False,
-    "PERSIST_AUTH": True,
+    "USE_SESSION_AUTH": DEBUG,
+    "LOGIN_URL": "rest_framework:login" if DEBUG else None,
+    "LOGOUT_URL": "swagger-session-logout" if DEBUG else None,
+    "PERSIST_AUTH": False,
+    "DOC_EXPANSION": "none",
+    "OPERATIONS_SORTER": "method",
+    "TAGS_SORTER": "alpha",
 }
 SWAGGER_USE_COMPAT_RENDERERS = False

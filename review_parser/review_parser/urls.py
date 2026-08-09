@@ -25,6 +25,21 @@ urlpatterns = [
     ),
 ] + doc_urls
 
+if settings.SWAGGER_SETTINGS['USE_SESSION_AUTH']:
+    from .debug_views import swagger_session_logout
+
+    urlpatterns += [
+        path(
+            'api-auth/',
+            include('rest_framework.urls', namespace='rest_framework'),
+        ),
+        path(
+            'swagger/session/logout/',
+            swagger_session_logout,
+            name='swagger-session-logout',
+        ),
+    ]
+
 if settings.DEBUG:
     urlpatterns += [
         path('__debug__/', include('debug_toolbar.urls')),

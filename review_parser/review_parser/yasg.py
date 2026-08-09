@@ -28,8 +28,9 @@ API для управления организациями, филиалами, 
 - `GET /api/v1/playlists/{id}/videos/` — видео одного источника
 - `GET /api/v1/videos/` — все видео организации
 
-Все прикладные эндпоинты требуют JWT. В Swagger нажмите **Authorize** и введите
-`Bearer <access_token>`.
+Все прикладные эндпоинты требуют аутентификацию. В production используется JWT:
+в Swagger нажмите **Authorize** и введите `Bearer <access_token>`. При локальном
+запуске с `DEBUG=True` также доступен вход через Django Session.
 
 **Работающие провайдеры отзывов:** `2gis`, `vlru`, `yandex`.
 **Работающий провайдер видео:** `youtube`.

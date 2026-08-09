@@ -3,7 +3,10 @@ from django.utils import timezone
 from django.conf import settings
 from django.core.exceptions import ValidationError
 
-from common_parser.validators import validate_twogis_source_url
+from common_parser.validators import (
+    validate_twogis_source_url,
+    validate_youtube_channel_url,
+)
 
 
 class Organization(models.Model):
@@ -225,6 +228,14 @@ class Playlist(models.Model):
             )
         ]
 
+    def clean(self) -> None:
+        super().clean()
+        if self.provider == 'youtube' and self.source_url:
+            try:
+                validate_youtube_channel_url(self.source_url)
+            except ValidationError as exc:
+                raise ValidationError({'source_url': exc.messages}) from exc
+
     def __str__(self):
         return f'{self.pk}: {self.title}'
 
@@ -247,6 +258,7 @@ class Video(models.Model):
         null=True,
         blank=True
     )
+    description = models.TextField(blank=True, default='')
     author = models.CharField(
         max_length=255,
         null=True,
@@ -265,6 +277,9 @@ class Video(models.Model):
         null=True,
         blank=True
     )
+    view_count = models.PositiveBigIntegerField(null=True, blank=True)
+    like_count = models.PositiveBigIntegerField(null=True, blank=True)
+    comment_count = models.PositiveBigIntegerField(null=True, blank=True)
 
     class Meta:
         constraints = [

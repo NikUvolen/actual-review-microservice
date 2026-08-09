@@ -15,6 +15,7 @@ from common_parser.serializers.reviews import (
 from common_parser.serializers.videos import (
     PlaylistSerializer,
     VideoSerializer,
+    VideoFilterSerializer,
 )
 from common_parser.serializers.parsing_tasks import (
     ParsingTaskStartSerializer,
@@ -34,6 +35,7 @@ __all__ = (
     "ReviewMediaSerializer",
     "PlaylistSerializer",
     "VideoSerializer",
+    "VideoFilterSerializer",
     "ParsingTaskStartSerializer",
     "ParsingTaskStatusSerializer",
 )

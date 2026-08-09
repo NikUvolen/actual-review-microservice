@@ -276,6 +276,7 @@ class VideoInline(NestedTabularInline):
 
 @admin.register(Playlist)
 class PlaylistAdmin(NestedModelAdmin):
+    change_form_template = 'admin/common_parser/playlist/change_form.html'
     list_display = (
         'id',
         'organization',
@@ -294,6 +295,109 @@ class PlaylistAdmin(NestedModelAdmin):
     )
     inlines = [VideoInline]
 
+    def get_urls(self):
+        urls = super().get_urls()
+        custom_urls = [
+            path(
+                '<int:object_id>/parse-sync/',
+                self.admin_site.admin_view(self.parse_sync_view),
+                name='common_parser_playlist_parse_sync',
+            ),
+            path(
+                '<int:object_id>/parse-async/',
+                self.admin_site.admin_view(self.parse_async_view),
+                name='common_parser_playlist_parse_async',
+            ),
+        ]
+        return custom_urls + urls
+
+    def changeform_view(
+        self,
+        request: HttpRequest,
+        object_id: str | None = None,
+        form_url: str = '',
+        extra_context: dict[str, object] | None = None,
+    ) -> HttpResponse:
+        context = {'show_sync_parse_button': settings.DEBUG}
+        if extra_context:
+            context.update(extra_context)
+        return super().changeform_view(
+            request,
+            object_id,
+            form_url,
+            extra_context=context,
+        )
+
+    def parse_sync_view(
+        self,
+        request: HttpRequest,
+        object_id: str,
+    ) -> HttpResponse:
+        if not settings.DEBUG:
+            raise PermissionDenied(
+                'Synchronous parsing is available only in debug mode.'
+            )
+        if request.method != 'POST':
+            return HttpResponseNotAllowed(['POST'])
+
+        playlist = get_object_or_404(Playlist, pk=object_id)
+        try:
+            result = ParsingOrchestrator().parse_playlist_sync(playlist.pk)
+        except Exception:
+            logger.exception(
+                'Synchronous video parsing failed: playlist_id=%s',
+                playlist.pk,
+            )
+            self.message_user(
+                request,
+                'Парсинг видео завершился с ошибкой. Подробности доступны в логах.',
+                level=messages.ERROR,
+            )
+        else:
+            self.message_user(
+                request,
+                (
+                    f'Парсинг завершён: обработано {result.parsed_count}, '
+                    f'создано {result.created_count}, обновлено {result.updated_count}, '
+                    f'удалено {result.deleted_count}.'
+                ),
+                level=messages.SUCCESS,
+            )
+        return redirect(
+            reverse('admin:common_parser_playlist_change', args=[playlist.pk])
+        )
+
+    def parse_async_view(
+        self,
+        request: HttpRequest,
+        object_id: str,
+    ) -> HttpResponse:
+        if request.method != 'POST':
+            return HttpResponseNotAllowed(['POST'])
+
+        playlist = get_object_or_404(Playlist, pk=object_id)
+        try:
+            task_id = ParsingOrchestrator().parse_playlist_async(playlist.pk)
+        except Exception:
+            logger.exception(
+                'Failed to start video parsing task: playlist_id=%s',
+                playlist.pk,
+            )
+            self.message_user(
+                request,
+                'Не удалось запустить Celery-задачу. Подробности доступны в логах.',
+                level=messages.ERROR,
+            )
+        else:
+            self.message_user(
+                request,
+                f'Запущена задача парсинга видео: task_id={task_id}',
+                level=messages.SUCCESS,
+            )
+        return redirect(
+            reverse('admin:common_parser_playlist_change', args=[playlist.pk])
+        )
+
 
 @admin.register(Video)
 class VideoAdmin(admin.ModelAdmin):
@@ -303,6 +407,8 @@ class VideoAdmin(admin.ModelAdmin):
         'title',
         'author',
         'duration_seconds',
+        'view_count',
+        'like_count',
         'published_date'
     )
     list_filter = (

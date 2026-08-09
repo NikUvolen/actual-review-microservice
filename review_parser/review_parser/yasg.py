@@ -9,8 +9,8 @@ schema_view = get_schema_view(
       title="Review Parser API",
       default_version='v1',
       description="""
-API для управления организациями, филиалами и источниками отзывов, запуска
-парсинга и получения сохраненных отзывов.
+API для управления организациями, филиалами, источниками отзывов и видеоканалами,
+запуска парсинга и получения сохраненных отзывов и видео.
 
 **Основные эндпоинты:**
 - `POST /api/auth/token/` — получить access и refresh JWT
@@ -20,15 +20,19 @@ API для управления организациями, филиалами �
 - `GET/PUT/PATCH/DELETE /api/v1/branches/{id}/` — управление филиалом
 - `GET/POST /api/v1/branches/{id}/providers/` — источники отзывов филиала
 - `GET/PUT/PATCH/DELETE /api/v1/branch-providers/{id}/` — управление источником
-- `POST /api/v1/branch_providers/{id}/parse/` — запустить парсинг через Celery
+- `POST /api/v1/branch-providers/{id}/parse/` — запустить парсинг через Celery
 - `GET /api/v1/parsing-tasks/{task_id}/` — получить статус фоновой задачи
 - `GET /api/v1/branches/{id}/reviews/` — отзывы филиала
-- `GET /api/v1/branch_providers/{id}/reviews/` — отзывы одного источника
+- `GET /api/v1/branch-providers/{id}/reviews/` — отзывы одного источника
+- `GET/POST /api/v1/playlists/` — источники видео организации
+- `GET /api/v1/playlists/{id}/videos/` — видео одного источника
+- `GET /api/v1/videos/` — все видео организации
 
 Все прикладные эндпоинты требуют JWT. В Swagger нажмите **Authorize** и введите
 `Bearer <access_token>`.
 
 **Работающие провайдеры отзывов:** `2gis`, `vlru`, `yandex`.
+**Работающий провайдер видео:** `youtube`.
 """,
       license=openapi.License(name="BSD License"),
    ),

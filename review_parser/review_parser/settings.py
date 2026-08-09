@@ -1,3 +1,4 @@
+from datetime import timedelta
 from os import getenv
 from pathlib import Path
 from typing import Any
@@ -170,6 +171,7 @@ CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
 CELERY_TIMEZONE = TIME_ZONE
+YOUTUBE_API_KEY = getenv('YOUTUBE_API_KEY', '')
 
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 SECURE_SSL_REDIRECT = env_bool('DJANGO_SECURE_SSL_REDIRECT')
@@ -220,3 +222,7 @@ SWAGGER_SETTINGS = {
     "PERSIST_AUTH": True,
 }
 SWAGGER_USE_COMPAT_RENDERERS = False
+
+# Увеличить время жизни acsess token для разработки
+ACCESS_TOKEN_LIFETIME = timedelta(hours=1)
+

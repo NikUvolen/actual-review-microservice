@@ -13,9 +13,35 @@ from common_parser.views.crud import (
     BranchProviderListCreateAPIView,
     OrganizationAPIView,
 )
+from common_parser.views.videos import (
+    OrganizationVideoListAPIView,
+    PlaylistDetailAPIView,
+    PlaylistListCreateAPIView,
+    PlaylistVideoListAPIView,
+)
 
 
 urlpatterns = [
+    path(
+        'playlists/',
+        PlaylistListCreateAPIView.as_view(),
+        name='playlist-list',
+    ),
+    path(
+        'playlists/<int:pk>/',
+        PlaylistDetailAPIView.as_view(),
+        name='playlist-detail',
+    ),
+    path(
+        'playlists/<int:playlist_id>/videos/',
+        PlaylistVideoListAPIView.as_view(),
+        name='playlist-video-list',
+    ),
+    path(
+        'videos/',
+        OrganizationVideoListAPIView.as_view(),
+        name='video-list',
+    ),
     path(
         'organization/',
         OrganizationAPIView.as_view(),

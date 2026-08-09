@@ -1,3 +1,4 @@
+import logging
 from dataclasses import dataclass
 
 from django.db import transaction
@@ -6,6 +7,9 @@ from django.utils import timezone
 
 from common_parser.models import Playlist, Video
 from common_parser.parsing.video.dto import VideoParseResult
+
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,28 +90,37 @@ class VideoIngestionService:
         if videos_to_update:
             Video.objects.bulk_update(videos_to_update, self.update_fields)
 
-        deleted_count, _ = (
-            Video.objects
-            .filter(playlist=playlist)
-            .exclude(external_id__in=incoming_videos)
-            .delete()
-        )
+        deleted_count = 0
+        if incoming_videos:
+            deleted_count, _ = (
+                Video.objects
+                .filter(playlist=playlist)
+                .exclude(external_id__in=incoming_videos)
+                .delete()
+            )
 
-        for content_type, limit in self.content_limits.items():
-            organization_videos = Video.objects.filter(
-                playlist__organization=playlist.organization,
-                content_type=content_type,
-            ).order_by(
-                F('published_date').desc(nulls_last=True),
-                '-pk',
+            for content_type, limit in self.content_limits.items():
+                organization_videos = Video.objects.filter(
+                    playlist__organization=playlist.organization,
+                    content_type=content_type,
+                ).order_by(
+                    F('published_date').desc(nulls_last=True),
+                    '-pk',
+                )
+                retained_ids = list(
+                    organization_videos.values_list('pk', flat=True)[:limit]
+                )
+                pruned_count, _ = organization_videos.exclude(
+                    pk__in=retained_ids,
+                ).delete()
+                deleted_count += pruned_count
+        else:
+            logger.warning(
+                'Skipping video deletion after empty parse result: '
+                'playlist_id=%s provider=%s',
+                playlist.pk,
+                result.provider,
             )
-            retained_ids = list(
-                organization_videos.values_list('pk', flat=True)[:limit]
-            )
-            pruned_count, _ = organization_videos.exclude(
-                pk__in=retained_ids,
-            ).delete()
-            deleted_count += pruned_count
 
         playlist.title = result.source_title
         playlist.external_playlist_id = result.external_playlist_id

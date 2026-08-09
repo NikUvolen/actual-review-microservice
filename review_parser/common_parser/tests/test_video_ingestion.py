@@ -139,8 +139,8 @@ def test_video_ingestion_updates_existing_and_deletes_missing_video(playlist):
 
 
 @pytest.mark.django_db
-def test_video_ingestion_empty_result_clears_only_current_playlist(playlist):
-    Video.objects.create(
+def test_video_ingestion_empty_result_preserves_existing_videos(playlist):
+    existing = Video.objects.create(
         playlist=playlist,
         external_id='video-1',
         url='https://www.youtube.com/watch?v=video-1',
@@ -154,8 +154,8 @@ def test_video_ingestion_empty_result_clears_only_current_playlist(playlist):
     assert result.parsed_count == 0
     assert result.created_count == 0
     assert result.updated_count == 0
-    assert result.deleted_count == 1
-    assert not Video.objects.filter(playlist=playlist).exists()
+    assert result.deleted_count == 0
+    assert Video.objects.filter(pk=existing.pk).exists()
 
 
 @pytest.mark.django_db

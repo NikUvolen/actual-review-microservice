@@ -19,7 +19,8 @@ Actual Review Microservice агрегирует пользовательский
 - получение отзывов одного источника или всего филиала;
 - стандартная и чередующаяся выдача отзывов разных провайдеров;
 - фильтрация и сортировка отзывов и видео;
-- разделение YouTube-контента на обычные видео и Shorts;
+- разделение видеоконтента на обычные видео и клипы, если провайдер возвращает
+  тип контента;
 - JWT-аутентификация и изоляция данных организаций;
 - Swagger, ReDoc, Django Admin и автоматические тесты.
 
@@ -32,7 +33,7 @@ Actual Review Microservice агрегирует пользовательский
 | Отзывы | `yandex` | Работает |
 | Отзывы | `google` | Зарезервирован в модели, parser не реализован |
 | Видео | `youtube` | Работает |
-| Видео | `vk` | Зарезервирован в модели, parser не реализован |
+| Видео | `vk` | Работает |
 
 ## Технологии
 
@@ -42,7 +43,7 @@ Actual Review Microservice агрегирует пользовательский
 - Celery, Celery Beat и Redis;
 - django-celery-results;
 - BeautifulSoup и Requests;
-- YouTube Data API и `yt-dlp`;
+- YouTube Data API, `yt-dlp` и VK API;
 - Simple JWT;
 - drf-yasg;
 - Gunicorn, Nginx и Docker Compose;

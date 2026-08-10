@@ -88,12 +88,16 @@ Playlist
  -> ParsingOrchestrator
  -> parse_playlist_videos_async
  -> VideoParsingService
- -> YouTubeParser
- -> YouTubeTabClient + YouTubeClient
+ -> YouTubeParser / VKVideoParser
+ -> provider client(s)
  -> VideoParseResult
  -> VideoIngestionService
  -> Playlist + Video
 ```
+
+Для YouTube используются `YouTubeTabClient` и `YouTubeClient`. Для VK Video
+`VKVideoClient` сначала преобразует screen name в `owner_id` через
+`utils.resolveScreenName`, затем получает ролики через `video.get`.
 
 ## Обработка ошибок
 

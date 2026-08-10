@@ -2,13 +2,23 @@
 
 ## Поддерживаемый источник
 
-Работает YouTube-канал с URL строго следующего вида:
+Поддерживаются следующие источники.
+
+YouTube-канал с URL строго следующего вида:
 
 ```text
 https://www.youtube.com/@channel/videos
 ```
 
-Парсинг требует `YOUTUBE_API_KEY` с доступом к YouTube Data API v3.
+VK Video с URL публичного владельца:
+
+```text
+https://vkvideo.ru/@channel
+https://vk.com/channel
+```
+
+Для YouTube требуется `YOUTUBE_API_KEY` с доступом к YouTube Data API v3.
+Для VK Video требуется `VK_API_ACCESS_TOKEN`.
 
 ## Pipeline
 
@@ -22,14 +32,24 @@ https://www.youtube.com/@channel/videos
 7. `VideoIngestionService` создает новые записи, обновляет существующие и удаляет
    устаревшие.
 
+Для VK Video pipeline выполняется так:
+
+1. `VKVideoParser` валидирует URL и извлекает screen name.
+2. `VKVideoClient` получает числовой `owner_id` через `utils.resolveScreenName`.
+3. `VKVideoClient` запрашивает до 80 роликов через `video.get`.
+4. Метаданные нормализуются в общий `ParsedVideo`.
+5. Поле `is_short=1`, если оно присутствует в ответе VK, означает `clip`.
+   При отсутствии поля ролик считается обычным `video`.
+
 ## Лимиты
 
-Для одной организации суммарно по всем ее YouTube-источникам сохраняются:
+Для каждого отдельного Playlist сохраняются:
 
 - 30 последних обычных видео;
-- 50 последних Shorts (`content_type=clip`).
+- 50 последних клипов (`content_type=clip`).
 
-Лимит применяется на уровне организации, а не отдельного Playlist.
+Лимит применяется независимо для каждого Playlist. Поэтому видео YouTube и VK
+не удаляют друг друга, даже если принадлежат одной организации.
 
 Если parser вернул пустой список, ingestion не удаляет существующие видео. Это
 защищает данные от массовой потери при временном изменении страницы или сбое

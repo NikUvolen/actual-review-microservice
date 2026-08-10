@@ -48,6 +48,7 @@ DJANGO_CSRF_TRUSTED_ORIGINS=https://example.com
 DB_PASSWORD=<strong-password>
 TWOGIS_API_KEY=<key>
 YOUTUBE_API_KEY=<key>
+VK_API_ACCESS_TOKEN=<key>
 ```
 
 После настройки TLS включите:

@@ -3,7 +3,11 @@ from common_parser.parsing.video.ingestion import (
     VideoIngestionResult,
     VideoIngestionService,
 )
-from common_parser.parsing.video.providers import BaseVideoParser, YouTubeParser
+from common_parser.parsing.video.providers import (
+    BaseVideoParser,
+    VKVideoParser,
+    YouTubeParser,
+)
 
 
 class UnknownVideoProviderError(Exception):
@@ -17,6 +21,7 @@ class MissingVideoSourceUrlError(Exception):
 class VideoParsingService:
     parser_classes: dict[str, type[BaseVideoParser]] = {
         'youtube': YouTubeParser,
+        'vk': VKVideoParser,
     }
 
     def __init__(

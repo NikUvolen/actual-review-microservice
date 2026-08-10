@@ -3,7 +3,10 @@ from rest_framework import serializers
 
 from common_parser.models import Playlist, Video
 from common_parser.api_settings import MAX_VIDEO_PAGE_SIZE
-from common_parser.validators import validate_youtube_channel_url
+from common_parser.validators import (
+    validate_vk_video_source_url,
+    validate_youtube_channel_url,
+)
 
 
 class VideoSerializer(serializers.ModelSerializer):
@@ -57,13 +60,18 @@ class PlaylistSerializer(serializers.ModelSerializer):
         provider = attrs.get('provider', getattr(self.instance, 'provider', None))
         source_url = attrs.get('source_url', getattr(self.instance, 'source_url', None))
 
-        if provider != 'youtube':
+        validators = {
+            'youtube': validate_youtube_channel_url,
+            'vk': validate_vk_video_source_url,
+        }
+        validator = validators.get(provider)
+        if validator is None:
             raise serializers.ValidationError({
-                'provider': 'Only YouTube video parsing is currently supported.'
+                'provider': 'Unsupported video provider.'
             })
         if source_url:
             try:
-                validate_youtube_channel_url(source_url)
+                validator(source_url)
             except DjangoValidationError as exc:
                 raise serializers.ValidationError({
                     'source_url': exc.messages[0]

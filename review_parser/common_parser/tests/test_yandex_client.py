@@ -45,3 +45,38 @@ def test_yandex_client_fetches_at_most_2_pages_for_review_limit(monkeypatch):
 
     assert len(results) == 2
     assert requested_pages == [1, 2]
+
+
+def test_yandex_client_stops_pagination_after_known_review(monkeypatch):
+    client = YandexClient()
+    requested_pages: list[int] = []
+
+    monkeypatch.setattr(
+        client,
+        '_resolve_source',
+        lambda source_url: (source_url, '123'),
+    )
+
+    def fake_get_reviews_page(
+        source_url: str,
+        business_id: str,
+        page: int,
+    ) -> dict:
+        requested_pages.append(page)
+        return {
+            'params': {'totalPages': 2},
+            'reviews': [
+                {'reviewId': 'new-review'},
+                {'reviewId': 'stored-review'},
+            ],
+        }
+
+    monkeypatch.setattr(client, 'get_reviews_page', fake_get_reviews_page)
+
+    results = client.get_all_review_results(
+        'https://yandex.ru/maps/org/123/reviews/',
+        stop_when_seen=lambda review: review['reviewId'] == 'stored-review',
+    )
+
+    assert requested_pages == [1]
+    assert results[0]['reviews'] == [{'reviewId': 'new-review'}]

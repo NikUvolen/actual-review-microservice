@@ -5,7 +5,7 @@ class FakeTwoGisClient:
     def extract_firm_id(self, source_url: str) -> str:
         return "123"
 
-    def get_all_reviews(self, firm_id: str) -> dict:
+    def get_all_reviews(self, firm_id: str, *, stop_when_seen=None) -> dict:
         return {
             "meta": {
                 "branch_reviews_count": 10,
@@ -58,7 +58,7 @@ def test_twogis_parser_returns_normalized_result():
 
 def test_twogis_parser_uses_defaults_for_missing_optional_fields():
     class ClientWithSparseReview(FakeTwoGisClient):
-        def get_all_reviews(self, firm_id: str) -> dict:
+        def get_all_reviews(self, firm_id: str, *, stop_when_seen=None) -> dict:
             return {
                 "meta": {},
                 "reviews": [

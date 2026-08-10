@@ -4,7 +4,7 @@ from common_parser.parsing.providers.yandex import YandexParser
 
 
 class FakeYandexClient:
-    def get_all_review_results(self, source_url: str) -> list[dict]:
+    def get_all_review_results(self, source_url: str, *, stop_when_seen=None) -> list[dict]:
         return [
             {
                 "business_rating": 4.400000095367432,
@@ -156,7 +156,7 @@ def test_yandex_parser_returns_none_when_average_rating_is_missing():
 
 def test_yandex_parser_returns_at_most_100_reviews():
     class LargeResultClient(FakeYandexClient):
-        def get_all_review_results(self, source_url: str) -> list[dict]:
+        def get_all_review_results(self, source_url: str, *, stop_when_seen=None) -> list[dict]:
             return [
                 {
                     "params": {"count": 150, "totalPages": 3},

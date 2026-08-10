@@ -150,6 +150,30 @@ def test_review_ingestion_skips_duplicate_by_content_hash_without_external_id(
 
 
 @pytest.mark.django_db
+def test_seen_review_predicate_uses_external_id_and_content_hash(
+    branch_provider: BranchProvider,
+):
+    service = ReviewIngestionService()
+    stored_by_external_id = make_review(external_id='stored-id')
+    stored_by_hash = make_review(
+        external_id=None,
+        author_name='Petr',
+        text='Stored without external id',
+        review_url=None,
+    )
+    service.save(
+        branch_provider,
+        make_result(reviews=[stored_by_external_id, stored_by_hash]),
+    )
+
+    is_seen = service.get_seen_review_predicate(branch_provider)
+
+    assert is_seen(stored_by_external_id) is True
+    assert is_seen(stored_by_hash) is True
+    assert is_seen(make_review(external_id='new-id')) is False
+
+
+@pytest.mark.django_db
 def test_review_ingestion_keeps_latest_100_reviews_per_provider(
     branch_provider: BranchProvider,
 ):

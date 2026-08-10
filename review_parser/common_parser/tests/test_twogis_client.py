@@ -75,3 +75,38 @@ def test_twogis_client_fetches_at_most_100_newest_reviews(monkeypatch):
     assert len(result["reviews"]) == 100
     assert [call["offset"] for call in calls] == [0, 50]
     assert all(call["sort_by"] == "date_created" for call in calls)
+
+
+def test_twogis_client_stops_pagination_after_known_review(monkeypatch):
+    calls: list[dict] = []
+
+    class ReviewsResponse:
+        status_code = 200
+        text = ''
+
+        def json(self) -> dict:
+            return {
+                'meta': {'total_count': 250},
+                'reviews': [
+                    {'id': f'review-{index}'}
+                    for index in range(50)
+                ],
+            }
+
+    def fake_get(url: str, *, params: dict):
+        calls.append(params)
+        return ReviewsResponse()
+
+    monkeypatch.setattr(twogis_module, 'http_get', fake_get)
+
+    result = TwoGisClient(api_key='test-key').get_all_reviews(
+        '123',
+        stop_when_seen=lambda review: review['id'] == 'review-3',
+    )
+
+    assert [review['id'] for review in result['reviews']] == [
+        'review-0',
+        'review-1',
+        'review-2',
+    ]
+    assert [call['offset'] for call in calls] == [0]

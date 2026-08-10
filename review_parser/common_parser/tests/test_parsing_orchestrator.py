@@ -262,11 +262,11 @@ def test_parsing_orchestrator_enqueues_video_task(monkeypatch, playlist):
 
 
 @pytest.mark.django_db
-def test_parsing_orchestrator_enqueues_only_supported_video_providers(
+def test_parsing_orchestrator_enqueues_all_supported_video_providers(
     monkeypatch,
     playlist,
 ):
-    Playlist.objects.create(
+    vk_playlist = Playlist.objects.create(
         organization=playlist.organization,
         provider='vk',
         source_url='https://vk.com/video',
@@ -281,5 +281,5 @@ def test_parsing_orchestrator_enqueues_only_supported_video_providers(
 
     task_ids = ParsingOrchestrator().parse_all_playlists_async()
 
-    assert task_ids == [f'task-{playlist.pk}']
-    assert enqueued == [playlist.pk]
+    assert task_ids == [f'task-{playlist.pk}', f'task-{vk_playlist.pk}']
+    assert enqueued == [playlist.pk, vk_playlist.pk]

@@ -162,6 +162,38 @@ def test_vlru_parser_fetches_at_most_100_reviews():
     assert result.reviews[-1].external_id == "99"
 
 
+def test_vlru_parser_stops_before_loading_page_after_known_review():
+    class Client(FakeVlRuPaginatedClient):
+        page_calls = 0
+
+        def get_comments_thread(self, company_slug: str) -> dict:
+            return {
+                'data': {
+                    'content': (
+                        '<ul id="CommentsList">'
+                        '<li comment="new" data-timestamp="1704067200"></li>'
+                        '<li comment="stored" data-timestamp="1704067100"></li>'
+                        '</ul>'
+                    ),
+                    'threadId': 'thread-1',
+                    'lastCommentId': 'stored',
+                }
+            }
+
+        def get_comments_page(self, **kwargs) -> dict:
+            self.page_calls += 1
+            raise AssertionError('The next page must not be loaded')
+
+    client = Client()
+    result = VlRuParser(client=client).parse(
+        'https://www.vl.ru/test-company',
+        stop_when_seen=lambda review: review.external_id == 'stored',
+    )
+
+    assert [review.external_id for review in result.reviews] == ['new']
+    assert client.page_calls == 0
+
+
 @pytest.mark.parametrize(
     ("html", "expected"),
     [

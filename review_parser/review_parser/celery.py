@@ -1,4 +1,3 @@
-from datetime import timedelta
 import os
 
 from celery import Celery
@@ -34,11 +33,9 @@ app.conf.beat_schedule = {
         'task': 'enqueue_scheduled_playlist_parsing',
         'schedule': crontab(minute='0', hour='6', day_of_week='fri'),
     },
-    # Disable cleanup task by scheduling to run every ~1000 years
     'backend_cleanup': {
         'task': 'celery.backend_cleanup',
-        'schedule': timedelta(days=365*1000),
-        'relative': True,
+        'schedule': crontab(minute='0', hour='4'),
     },
 }
 

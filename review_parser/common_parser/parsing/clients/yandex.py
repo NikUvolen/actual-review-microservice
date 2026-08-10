@@ -1,5 +1,6 @@
 import json
 import re
+from collections.abc import Callable
 from html import unescape
 from typing import Any
 from urllib.parse import (
@@ -280,6 +281,7 @@ class YandexClient:
         self,
         source_url: str,
         max_pages: int = 12,
+        stop_when_seen: Callable[[dict[str, Any]], bool] | None = None,
     ) -> list[dict[str, Any]]:
         """
         Return raw reviewResults blocks up to both max_pages and max_reviews.
@@ -287,8 +289,23 @@ class YandexClient:
         The review limit is converted to a page limit using the configured
         page size, so a limit of 100 reviews requests at most two pages.
         """
+        def trim_known_reviews(page_result: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+            if stop_when_seen is None:
+                return page_result, False
+
+            reviews: list[dict[str, Any]] = []
+            for review in page_result.get('reviews', []):
+                if stop_when_seen(review):
+                    page_result = dict(page_result)
+                    page_result['reviews'] = reviews
+                    return page_result, True
+                reviews.append(review)
+
+            return page_result, False
+
         resolved_url, business_id = self._resolve_source(source_url)
         first_page = self.get_reviews_page(resolved_url, business_id, page=1)
+        first_page, reached_known_review = trim_known_reviews(first_page)
 
         params = first_page.get("params", {})
         total_pages = params.get("totalPages") or 1
@@ -302,10 +319,13 @@ class YandexClient:
         results = [first_page]
 
         for page in range(2, pages_to_fetch + 1):
+            if reached_known_review:
+                break
+
             try:
-                results.append(
-                    self.get_reviews_page(resolved_url, business_id, page=page)
-                )
+                page_result = self.get_reviews_page(resolved_url, business_id, page=page)
+                page_result, reached_known_review = trim_known_reviews(page_result)
+                results.append(page_result)
             except (ProviderRequestError, ParserError):
                 break
 

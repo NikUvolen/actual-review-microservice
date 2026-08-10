@@ -1,5 +1,6 @@
 import re
 import os
+from collections.abc import Callable
 
 from common_parser.services.http_client import get as http_get
 from common_parser.parsing.exceptions import (
@@ -69,6 +70,7 @@ class TwoGisClient:
         *,
         page_size: int = 50,
         max_reviews: int = get_review_limit("2gis"),
+        stop_when_seen: Callable[[dict], bool] | None = None,
     ) -> dict:
         """
         Fetches the newest reviews for the given firm ID up to max_reviews.
@@ -77,15 +79,31 @@ class TwoGisClient:
             firm_id (str): The firm ID to fetch reviews for.
             page_size (int): The maximum number of reviews to fetch per page. Default is 50.
             max_reviews (int): The total maximum number of reviews to fetch.
+            stop_when_seen: Stops newest-first pagination when a previously
+                stored review is reached.
         """
+        def collect_page(page_reviews: list[dict], reviews: list[dict]) -> bool:
+            for review in page_reviews:
+                if stop_when_seen is not None and stop_when_seen(review):
+                    return True
+
+                reviews.append(review)
+                if len(reviews) >= max_reviews:
+                    return True
+
+            return False
+
         request_limit = min(page_size, max_reviews)
         first_page = self.get_reviews_page(firm_id, limit=request_limit, offset=0)
 
         meta = first_page.get('meta', {})
-        reviews = list(first_page.get('reviews', []))[:max_reviews]
+        reviews: list[dict] = []
+        if collect_page(first_page.get('reviews', []), reviews):
+            return {'meta': meta, 'reviews': reviews}
+
         total_count = meta.get('total_count') or len(reviews)
 
-        offset = len(reviews)
+        offset = len(first_page.get('reviews', []))
 
         while offset < total_count and len(reviews) < max_reviews:
             request_limit = min(page_size, max_reviews - len(reviews))
@@ -99,7 +117,9 @@ class TwoGisClient:
             if not page_reviews:
                 break
 
-            reviews.extend(page_reviews[:request_limit])
+            if collect_page(page_reviews, reviews):
+                break
+
             offset += len(page_reviews)
 
         return {

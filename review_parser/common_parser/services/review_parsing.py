@@ -40,7 +40,12 @@ class ReviewParsingService:
 
         parser = self.get_parser(branch_provider.provider)
 
-        parse_result = parser.parse(branch_provider.source_url) 
+        parse_result = parser.parse(
+            branch_provider.source_url,
+            stop_when_seen=self.ingestion_service.get_seen_review_predicate(
+                branch_provider
+            ),
+        )
 
         return self.ingestion_service.save(
             branch_provider=branch_provider,

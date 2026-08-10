@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 
 from common_parser.validators import (
     validate_twogis_source_url,
+    validate_vk_video_source_url,
     validate_youtube_channel_url,
 )
 
@@ -233,6 +234,11 @@ class Playlist(models.Model):
         if self.provider == 'youtube' and self.source_url:
             try:
                 validate_youtube_channel_url(self.source_url)
+            except ValidationError as exc:
+                raise ValidationError({'source_url': exc.messages}) from exc
+        if self.provider == 'vk' and self.source_url:
+            try:
+                validate_vk_video_source_url(self.source_url)
             except ValidationError as exc:
                 raise ValidationError({'source_url': exc.messages}) from exc
 

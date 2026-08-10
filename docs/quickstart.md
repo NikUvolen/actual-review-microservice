@@ -8,7 +8,8 @@ PostgreSQL, Redis, Django/Gunicorn, Celery worker, Celery Beat и Nginx.
 - Docker Engine с Compose plugin;
 - свободный порт `80`;
 - API-ключ 2GIS;
-- API-ключ YouTube Data API для парсинга видео.
+- API-ключ YouTube Data API для парсинга YouTube;
+- access token VK API для парсинга VK Video.
 
 ## Настройка окружения
 
@@ -31,6 +32,7 @@ DB_PASSWORD=<strong-password>
 
 TWOGIS_API_KEY=<2gis-api-key>
 YOUTUBE_API_KEY=<youtube-data-api-key>
+VK_API_ACCESS_TOKEN=<vk-api-access-token>
 ```
 
 Не добавляйте `.env` в Git.

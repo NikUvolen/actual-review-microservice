@@ -100,17 +100,17 @@ class VideoIngestionService:
             )
 
             for content_type, limit in self.content_limits.items():
-                organization_videos = Video.objects.filter(
-                    playlist__organization=playlist.organization,
+                playlist_videos = Video.objects.filter(
+                    playlist=playlist,
                     content_type=content_type,
                 ).order_by(
                     F('published_date').desc(nulls_last=True),
                     '-pk',
                 )
                 retained_ids = list(
-                    organization_videos.values_list('pk', flat=True)[:limit]
+                    playlist_videos.values_list('pk', flat=True)[:limit]
                 )
-                pruned_count, _ = organization_videos.exclude(
+                pruned_count, _ = playlist_videos.exclude(
                     pk__in=retained_ids,
                 ).delete()
                 deleted_count += pruned_count

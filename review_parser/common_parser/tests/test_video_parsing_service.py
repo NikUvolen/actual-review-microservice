@@ -40,8 +40,8 @@ def test_video_parsing_service_parses_and_passes_result_to_ingestion(monkeypatch
 
 
 def test_video_parsing_service_rejects_unknown_provider():
-    with pytest.raises(UnknownVideoProviderError, match='vk'):
-        VideoParsingService().get_parser('vk')
+    with pytest.raises(UnknownVideoProviderError, match='unknown'):
+        VideoParsingService().get_parser('unknown')
 
 
 def test_video_parsing_service_rejects_missing_source_url():

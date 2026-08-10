@@ -98,7 +98,7 @@ GET /api/v1/branches/1/reviews/?mode=interleave&interleave_size=2&provider_order
 | Параметр | Значения |
 |---|---|
 | `playlist` | ID Playlist, только для `/videos/` |
-| `provider` | `youtube`, только для `/videos/` |
+| `provider` | `youtube` или `vk`, только для `/videos/` |
 | `content_type` | `video`, `clip` |
 | `date_from`, `date_to` | `YYYY-MM-DD` |
 | `ordering` | дата, просмотры или лайки в прямом/обратном порядке |

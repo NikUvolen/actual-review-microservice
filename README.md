@@ -17,7 +17,8 @@ BranchProvider
 
 Playlist
  -> VideoParsingService
- -> YouTubeParser / YouTubeClient
+ -> YouTubeParser / VKVideoParser
+ -> provider client
  -> VideoIngestionService
  -> Video
 ```
@@ -42,6 +43,8 @@ Playlist
 - обновление статистики и удаление исчезнувших видео при синхронизации;
 - первичный запуск парсинга видео сразу после добавления канала;
 - расписание парсинга видео по пятницам в 06:00;
+- парсинг публичных владельцев VK Video через VK API;
+- независимые лимиты видео для каждого Playlist;
 - API источников видео и видео организации;
 - JWT-аутентификация и изоляция данных по организации пользователя;
 - CRUD для филиалов и их источников;
@@ -53,7 +56,7 @@ Playlist
 
 Пока не реализовано:
 
-- Google Maps и VK Video;
+- Google Maps;
 - история запусков парсинга `ParseRun`;
 - автоматическая публикация документации в GitHub Pages;
 - регистрация клиентов через публичный API.
@@ -151,15 +154,17 @@ provider + content_hash
 ### Playlist и Video
 
 `Playlist` представляет источник видео организации. Для YouTube принимается URL
-вида `https://www.youtube.com/@channel/videos`. `external_playlist_id` хранит ID
-служебного uploads-playlist канала.
+вида `https://www.youtube.com/@channel/videos`, для VK Video —
+`https://vkvideo.ru/@channel` или `https://vk.com/channel`. Поле `provider`
+определяет источник, а `external_playlist_id` хранит внешний ID канала или
+владельца.
 
 `Video` хранит тип `video` или `clip`, название, описание, автора, длительность,
 превью, дату публикации и счетчики просмотров, лайков и комментариев. ID роликов
 извлекаются отдельно из вкладок `/videos` и `/shorts`, а метаданные загружаются
-через YouTube Data API. На организацию сохраняются 30 самых новых обычных видео
-и 50 самых новых Shorts. Записи сверх лимита и исчезнувшие из актуальной выборки
-удаляются.
+через API соответствующего провайдера. Для каждого Playlist сохраняются до 30
+обычных видео и до 50 клипов. Записи сверх лимита и исчезнувшие из актуальной
+выборки удаляются только внутри текущего Playlist.
 
 ## Структура
 
@@ -534,6 +539,7 @@ openssl rand -hex 32
 - задать отдельный надёжный `DB_PASSWORD`;
 - указать рабочий `TWOGIS_API_KEY`;
 - указать рабочий `YOUTUBE_API_KEY` для YouTube Data API v3;
+- указать рабочий `VK_API_ACCESS_TOKEN` для VK Video API;
 - оставить `DJANGO_DEBUG=False`;
 - использовать `DB_HOST=db` и `CELERY_BROKER_URL=redis://redis:6379/0`.
 
@@ -596,6 +602,6 @@ provider + external_review_id
   модели истории запусков `ParseRun` пока нет;
 - внутренние API внешних провайдеров могут измениться и потребовать обновления
   clients/parsers;
-- Google Maps и VK Video пока не подключены к рабочему pipeline;
+- Google Maps пока не подключен к рабочему pipeline;
 - HTTPS пока не настроен: после подключения домена необходимо выпустить TLS
   сертификат и включить secure cookie/redirect параметры в `.env`.

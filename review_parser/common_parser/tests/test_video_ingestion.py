@@ -159,16 +159,18 @@ def test_video_ingestion_empty_result_preserves_existing_videos(playlist):
 
 
 @pytest.mark.django_db
-def test_video_ingestion_enforces_organization_limits_by_content_type(playlist):
-    old_playlist = Playlist.objects.create(
+def test_video_ingestion_enforces_limits_per_playlist_and_keeps_other_provider(
+    playlist,
+):
+    vk_playlist = Playlist.objects.create(
         organization=playlist.organization,
-        provider='youtube',
-        source_url='https://www.youtube.com/@old/videos',
+        provider='vk',
+        source_url='https://vkvideo.ru/@old_channel',
     )
     old_date = datetime(2025, 1, 1, tzinfo=dt_timezone.utc)
     Video.objects.bulk_create([
         Video(
-            playlist=old_playlist,
+            playlist=vk_playlist,
             external_id=f'old-video-{index}',
             content_type=Video.ContentType.VIDEO,
             url=f'https://www.youtube.com/watch?v=old-video-{index}',
@@ -177,7 +179,7 @@ def test_video_ingestion_enforces_organization_limits_by_content_type(playlist):
         for index in range(20)
     ] + [
         Video(
-            playlist=old_playlist,
+            playlist=vk_playlist,
             external_id=f'old-clip-{index}',
             content_type=Video.ContentType.CLIP,
             url=f'https://www.youtube.com/watch?v=old-clip-{index}',
@@ -209,12 +211,10 @@ def test_video_ingestion_enforces_organization_limits_by_content_type(playlist):
         make_result(videos=incoming),
     )
 
-    organization_videos = Video.objects.filter(
-        playlist__organization=playlist.organization,
-    )
     assert result.parsed_count == 80
     assert result.created_count == 80
-    assert result.deleted_count == 30
-    assert organization_videos.filter(content_type='video').count() == 30
-    assert organization_videos.filter(content_type='clip').count() == 50
-    assert not Video.objects.filter(playlist=old_playlist).exists()
+    assert result.deleted_count == 0
+    assert Video.objects.filter(playlist=playlist, content_type='video').count() == 30
+    assert Video.objects.filter(playlist=playlist, content_type='clip').count() == 50
+    assert Video.objects.filter(playlist=vk_playlist, content_type='video').count() == 20
+    assert Video.objects.filter(playlist=vk_playlist, content_type='clip').count() == 10

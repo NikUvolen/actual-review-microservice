@@ -91,7 +91,7 @@ def test_playlist_create_starts_initial_parsing_for_own_organization(
 @pytest.mark.parametrize(
     ('payload', 'field'),
     [
-        ({'provider': 'vk', 'source_url': 'https://vk.com/video'}, 'provider'),
+        ({'provider': 'vk', 'source_url': 'https://vkvideo.ru/video-1_2'}, 'source_url'),
         ({'provider': 'youtube', 'source_url': 'https://youtube.com/watch?v=1'}, 'source_url'),
     ],
 )
@@ -106,6 +106,37 @@ def test_playlist_create_rejects_unsupported_or_invalid_source(
 
     assert response.status_code == 400
     assert field in response.data
+
+
+@pytest.mark.django_db
+def test_playlist_create_accepts_vk_public_owner_url(
+    monkeypatch,
+    video_api_context,
+):
+    client, organization, _ = video_api_context
+
+    class FakeParsingOrchestrator:
+        def parse_playlist_async(self, playlist_id):
+            return f'vk-task-{playlist_id}'
+
+    monkeypatch.setattr(
+        'common_parser.views.videos.ParsingOrchestrator',
+        FakeParsingOrchestrator,
+    )
+
+    response = client.post(
+        reverse('playlist-list'),
+        {
+            'provider': 'vk',
+            'source_url': 'https://vkvideo.ru/@natalnaya_karta_show',
+        },
+        format='json',
+    )
+
+    playlist = Playlist.objects.get(organization=organization, provider='vk')
+    assert response.status_code == 201
+    assert response.data['playlist']['id'] == playlist.pk
+    assert response.data['task_id'] == f'vk-task-{playlist.pk}'
 
 
 @pytest.mark.django_db

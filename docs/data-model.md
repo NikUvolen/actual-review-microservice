@@ -63,8 +63,9 @@ Playlist 1 --- N Video
 
 ## Playlist и Video
 
-`Playlist` — источник видео организации, сейчас YouTube-канал. Поле
-`external_playlist_id` хранит служебный uploads-playlist ID YouTube.
+`Playlist` — источник видео организации. Поддерживаются YouTube-каналы и
+публичные владельцы VK Video. Поле `provider` определяет источник, а
+`external_playlist_id` хранит внешний идентификатор канала или владельца.
 
 `Video` содержит:
 

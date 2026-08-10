@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from hashlib import sha256
+from collections.abc import Callable
 
 from django.db import IntegrityError, transaction
 from django.db.models import F
@@ -54,6 +55,35 @@ class ReviewIngestionService:
             provider=branch_provider,
             content_hash=self._make_content_hash(parsed_review),
         ).exists()
+
+    def get_seen_review_predicate(
+        self,
+        branch_provider: BranchProvider,
+    ) -> Callable[[ParsedReview], bool]:
+        """Build a no-query predicate for newest-first parser pagination."""
+        if branch_provider.pk is None:
+            return lambda _: False
+
+        stored_reviews = Review.objects.filter(provider=branch_provider).values_list(
+            'external_review_id',
+            'content_hash',
+        )
+        external_ids = {
+            external_id
+            for external_id, _ in stored_reviews
+            if external_id is not None
+        }
+        content_hashes = {
+            content_hash
+            for _, content_hash in stored_reviews
+        }
+
+        def is_seen(parsed_review: ParsedReview) -> bool:
+            if parsed_review.external_id:
+                return parsed_review.external_id in external_ids
+            return self._make_content_hash(parsed_review) in content_hashes
+
+        return is_seen
 
     def _create_review_media(self, review: Review, parsed_review: ParsedReview) -> None:
         ReviewMedia.objects.bulk_create(

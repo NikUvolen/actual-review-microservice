@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from datetime import datetime
 
 from common_parser.parsing.clients.twogis import TwoGisClient
@@ -50,9 +51,21 @@ class TwoGisParser(BaseReviewParser):
             media_urls=media_urls
         )
 
-    def parse(self, source_url: str) -> ParseResult:
+    def parse(
+        self,
+        source_url: str,
+        *,
+        stop_when_seen: Callable[[ParsedReview], bool] | None = None,
+    ) -> ParseResult:
         firm_id = self.client.extract_firm_id(source_url)
-        raw_data = self.client.get_all_reviews(firm_id)
+        raw_data = self.client.get_all_reviews(
+            firm_id,
+            stop_when_seen=(
+                None
+                if stop_when_seen is None
+                else lambda item: stop_when_seen(self._parse_review(item, source_url))
+            ),
+        )
 
         meta = raw_data.get('meta', {})
         reviews = [

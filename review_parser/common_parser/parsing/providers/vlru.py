@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from datetime import datetime
 
 from bs4 import BeautifulSoup
@@ -136,21 +137,47 @@ class VlRuParser(BaseReviewParser):
         return None
 
     # max_pages для тестов на получение только определенного количества страниц
-    def parse(self, source_url: str, *, max_pages: int | None = None) -> ParseResult:
+    def parse(
+        self,
+        source_url: str,
+        *,
+        max_pages: int | None = None,
+        stop_when_seen: Callable[[ParsedReview], bool] | None = None,
+    ) -> ParseResult:
         company_slug = self.client.extract_company_slug(source_url)
 
         first_page = self.client.get_comments_thread(company_slug)
         data = first_page.get('data') or {}
         avg_rating = self._parse_avg_rating(self.client.get_company_page(company_slug))
 
-        reviews = self._parse_reviews_html(data.get('content') or '')[:self.max_reviews]
+        reviews: list[ParsedReview] = []
+
+        def add_new_reviews(page_reviews: list[ParsedReview]) -> bool:
+            for review in page_reviews:
+                if stop_when_seen is not None and stop_when_seen(review):
+                    return True
+
+                reviews.append(review)
+                if len(reviews) >= self.max_reviews:
+                    return True
+
+            return False
+
+        reached_known_review = add_new_reviews(
+            self._parse_reviews_html(data.get('content') or '')
+        )
 
         thread_id = data.get('threadId')
         last_comment_id = data.get('lastCommentId')
 
         loaded_pages = 0
 
-        while thread_id and last_comment_id and len(reviews) < self.max_reviews:
+        while (
+            thread_id
+            and last_comment_id
+            and len(reviews) < self.max_reviews
+            and not reached_known_review
+        ):
             if max_pages is not None and loaded_pages >= max_pages:
                 break
 
@@ -164,9 +191,10 @@ class VlRuParser(BaseReviewParser):
 
             page_data = page.get('data') or {}
             page_reviews = self._parse_reviews_html(page_data.get('content') or '')
+            reached_known_review = add_new_reviews(page_reviews)
 
-            remaining = self.max_reviews - len(reviews)
-            reviews.extend(page_reviews[:remaining])
+            if reached_known_review:
+                break
 
             new_last_comment_id = page_data.get('lastCommentId')
 

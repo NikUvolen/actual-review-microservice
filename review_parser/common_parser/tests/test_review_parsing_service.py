@@ -28,9 +28,11 @@ def test_review_parsing_service_raises_for_missing_source_url():
 def test_review_parsing_service_parses_and_saves_provider_reviews():
     class FakeParser:
         parsed_urls: list[str] = []
+        received_predicate = None
 
-        def parse(self, source_url: str) -> ParseResult:
+        def parse(self, source_url: str, *, stop_when_seen=None) -> ParseResult:
             self.parsed_urls.append(source_url)
+            type(self).received_predicate = stop_when_seen
             return ParseResult(
                 provider="2gis",
                 source_url=source_url,
@@ -42,6 +44,9 @@ def test_review_parsing_service_parses_and_saves_provider_reviews():
     class FakeIngestionService:
         saved_provider: BranchProvider | None = None
         saved_result: ParseResult | None = None
+
+        def get_seen_review_predicate(self, branch_provider: BranchProvider):
+            return lambda review: False
 
         def save(
             self,
@@ -67,6 +72,7 @@ def test_review_parsing_service_parses_and_saves_provider_reviews():
     result = service.parse_and_save_provider_reviews(branch_provider)
 
     assert FakeParser.parsed_urls == ["https://2gis.ru/irkutsk/firm/123"]
+    assert FakeParser.received_predicate is not None
     assert ingestion_service.saved_provider is branch_provider
     assert ingestion_service.saved_result is not None
     assert ingestion_service.saved_result.provider == "2gis"

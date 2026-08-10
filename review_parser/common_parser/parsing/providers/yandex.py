@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 from urllib.parse import urlencode
@@ -148,8 +149,20 @@ class YandexParser(BaseReviewParser):
             reverse=True,
         )[:self.max_reviews]
 
-    def parse(self, source_url: str) -> ParseResult:
-        review_results_pages = self.client.get_all_review_results(source_url)
+    def parse(
+        self,
+        source_url: str,
+        *,
+        stop_when_seen: Callable[[ParsedReview], bool] | None = None,
+    ) -> ParseResult:
+        review_results_pages = self.client.get_all_review_results(
+            source_url,
+            stop_when_seen=(
+                None
+                if stop_when_seen is None
+                else lambda raw_review: stop_when_seen(self._parse_review(raw_review))
+            ),
+        )
 
         external_count = self._parse_external_count(review_results_pages)
         avg_rating = self._parse_avg_rating(review_results_pages)
